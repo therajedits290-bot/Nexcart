@@ -2197,7 +2197,7 @@ input[type="range"]#spSecs{ accent-color:var(--brand, #FF3F6C); height:26px; }
 <!-- ======= SPLASH SCREEN ======= -->
 <script>/* Which version of this file a phone is running. Shown in Admin > Settings,
      so an old cached copy is instantly recognisable. */
-const APP_BUILD = 'v107-return-fix';</script>
+const APP_BUILD = 'v108-search-share';</script>
 <div id="splash" class="splash">
   <div class="splash-inner">
     <div class="splash-logo-wrap" id="splashLogoWrap">
@@ -4055,6 +4055,7 @@ function buildProductDetail(main, p){
       </div>
     </div>
     <div class="pd-sticky-bar">
+      <button class="btn btn-secondary" id="shareBtnPD" aria-label="Share on WhatsApp" style="width:52px;flex:0 0 auto;"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>
       <button class="btn btn-secondary" id="wishBtnPD" style="width:52px;flex:0 0 auto;">${icon(wished?'heartFill':'heart', wished?'':'')}</button>
       <button class="btn btn-outline btn-block" id="addCartBtn">Add to Cart</button>
       <button class="btn btn-primary btn-block" id="buyNowBtn">Buy Now</button>
@@ -4077,6 +4078,7 @@ function buildProductDetail(main, p){
       else { showToast('You can review this after your order is delivered', 'info'); }
     });
   });
+  $('#shareBtnPD').addEventListener('click', ()=> ncShareProduct(p));
   $('#wishBtnPD').addEventListener('click', ()=>{
     requireLogin('wishlist', ()=>{
       toggleWishlist(p.id);
@@ -10156,9 +10158,39 @@ function renderAdminSettings(shell){
   }
 
   /* --------------------------------------------------------- the results */
+  /* words typed so far -> product names that match ("shi" -> "Shirt ...") */
+  function paintSuggest(){
+    var box = el('ncsSugBox');
+    if(!box){
+      box = document.createElement('div'); box.id = 'ncsSugBox';
+      el('ncsBody').insertBefore(box, el('ncsRecentsBox'));
+    }
+    var q = state.q || '';
+    if(q.length < 2 || state.photo){ box.innerHTML = ''; return; }
+    var a = [], b = [];
+    (DB.products || []).forEach(function(p){
+      var n = p.name || '', l = n.toLowerCase();
+      if(l.indexOf(q) < 0 || l === q) return;
+      (l.split(/[^a-z0-9]+/).some(function(w){ return w.indexOf(q) === 0; }) ? a : b).push(n);
+    });
+    var rows = a.concat(b).slice(0, 5);
+    box.innerHTML = rows.map(function(n, i){
+      return '<div class="ncs-sug" data-i="' + i + '" style="display:flex;gap:10px;align-items:center;padding:11px 14px;border-bottom:1px solid rgba(128,128,128,.18);font-size:14px">' +
+             '<span style="opacity:.6;display:flex;width:16px">' + ic('search') + '</span><span style="flex:1">' + esc(n) + '</span></div>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('.ncs-sug'), function(r){
+      r.onclick = function(){
+        var t = rows[+r.dataset.i];
+        el('ncsInput').value = t; state.q = t.toLowerCase();
+        el('ncsClearQ').style.display = 'flex';
+        recentAdd(t); el('ncsInput').blur(); paint();
+      };
+    });
+  }
   function paint(){
     paintRecents();
     paintFilters();
+    paintSuggest();
     var grid = el('ncsGrid');
     var q = el('ncsInput') ? el('ncsInput').value.trim() : '';
 
@@ -16460,6 +16492,37 @@ html.fk.fk.fk body .nx-bname{display:block !important; margin-top:7px !important
 })();
 
 (function(){function fix(){try{var b=DB.branding;if(b&&typeof b.primaryColor==="string"&&b.primaryColor.toLowerCase()==="#2874"+"f0"){b.primaryColor="#FF3F6C";}}catch(e){}}window.__nxFixLogo=fix;var o=window.applyBranding;if(typeof o==="function"&&!o.__lg){var w=function(){fix();return o.apply(this,arguments);};w.__lg=true;window.applyBranding=w;try{applyBranding=w;}catch(e){}}})();
+</script>
+
+<script>
+/* ===== v108: share on WhatsApp + shared-link deep link ===== */
+function ncShareProduct(p){
+  try{
+    var base = location.origin + location.pathname;
+    var url = base + '?p=' + encodeURIComponent(p.id);
+    var text = 'Check out ' + p.name + ' for ₹' + p.price + ' on Nexcart:';
+    if(navigator.share){
+      navigator.share({title:p.name, text:text, url:url}).catch(function(){});
+    } else {
+      window.open('https://wa.me/?text=' + encodeURIComponent(text + ' ' + url), '_blank');
+    }
+  }catch(e){}
+}
+(function(){
+  /* open a shared product link (?p=ID) once the app is ready */
+  var m = /[?&]p=([^&]+)/.exec(location.search), pid = m && decodeURIComponent(m[1]), tries = 0;
+  if(pid){
+    var t = setInterval(function(){
+      tries++;
+      var app = document.getElementById('app');
+      var ready = typeof getProduct === 'function' && typeof DB !== "undefined" && DB.products && DB.products.length && getProduct(pid) &&
+        (!app || getComputedStyle(app).display !== 'none');
+      if(ready){ clearInterval(t); try{ history.replaceState(null,'',location.pathname); }catch(e){} openProductDetail(pid); }
+      else if(tries > 60) clearInterval(t);
+    }, 500);
+  }
+
+})();
 </script>
 </body>
 </html>
