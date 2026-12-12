@@ -618,9 +618,29 @@ const server = http.createServer(async (req, res) => {
   res.__req = req;
   if (req.method === 'OPTIONS') return send(res, 204, {});
 
+  /* Share link: gives WhatsApp a photo + name + price preview, then opens the app */
+  let sm = /^\/p\/([^/]+)$/.exec(p);
+  if (sm && req.method === 'GET') {
+    const pid = decodeURIComponent(sm[1]);
+    const pr = db.products.find((x) => x.id === pid);
+    const toRaw = url.searchParams.get('to') || '';
+    const base = /^https:\/\/[a-z0-9-]+\.github\.io\//i.test(toRaw) ? toRaw : 'https://therajedits290-bot.github.io/Nexcart/';
+    const target = base + (base.indexOf('?') < 0 ? '?' : '&') + 'p=' + encodeURIComponent(pid);
+    const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const title = pr ? pr.name + ' - ₹' + pr.price : 'Nexcart';
+    const desc = pr ? (pr.mrp > pr.price ? Math.round((1 - pr.price / pr.mrp) * 100) + '% off. ' : '') + 'Shop on Nexcart' : 'Shop on Nexcart';
+    const img = pr && /^https?:\/\//i.test(pr.img || '') ? pr.img : '';
+    const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + '</title>' +
+      '<meta property="og:type" content="product"><meta property="og:site_name" content="Nexcart"><meta property="og:title" content="' + esc(title) + '"><meta property="og:description" content="' + esc(desc) + '">' +
+      (img ? '<meta property="og:image" content="' + esc(img) + '"><meta name="twitter:card" content="summary_large_image">' : '') +
+      '<meta http-equiv="refresh" content="0;url=' + esc(target) + '"></head><body style="font-family:sans-serif;text-align:center;padding:40px"><p>Opening Nexcart…</p><a href="' + esc(target) + '">Tap here if it does not open</a><script>location.replace(' + JSON.stringify(target).replace(/</g, '\\u003c') + ')</script></body></html>';
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    return res.end(html);
+  }
+
   if (p === '/api/health')
     return send(res, 200, { ok: true, products: db.products.length, orders: db.orders.length,
-                            users: db.users.length, storage: storage, rev: db.rev, v: 108 });
+                            users: db.users.length, storage: storage, rev: db.rev, v: 111 });
 
   /* ---- live sync ---- */
   if (p === '/api/version')

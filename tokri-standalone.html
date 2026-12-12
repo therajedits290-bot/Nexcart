@@ -2197,7 +2197,7 @@ input[type="range"]#spSecs{ accent-color:var(--brand, #FF3F6C); height:26px; }
 <!-- ======= SPLASH SCREEN ======= -->
 <script>/* Which version of this file a phone is running. Shown in Admin > Settings,
      so an old cached copy is instantly recognisable. */
-const APP_BUILD = 'v110-back-fix';</script>
+const APP_BUILD = 'v109-more-features';</script>
 <div id="splash" class="splash">
   <div class="splash-inner">
     <div class="splash-logo-wrap" id="splashLogoWrap">
@@ -3977,6 +3977,7 @@ function buildProductDetail(main, p){
   main.innerHTML = `
     <div class="pd-gallery" id="pdGallery">
       <button type="button" class="pd-share-fab" id="shareBtnPD" aria-label="Share"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>
+      <button type="button" class="pd-share-fab" id="wishBtnPD" aria-label="Wishlist" style="top:62px">${icon(wished?'heartFill':'heart')}</button>
       <img id="pdMainImg" src="${gallery[0]||''}" alt="${p.name}">
     </div>
     ${gallery.length > 1 ? `
@@ -4056,7 +4057,6 @@ function buildProductDetail(main, p){
       </div>
     </div>
     <div class="pd-sticky-bar">
-      <button class="btn btn-secondary" id="wishBtnPD" style="width:52px;flex:0 0 auto;">${icon(wished?'heartFill':'heart', wished?'':'')}</button>
       <button class="btn btn-outline btn-block" id="addCartBtn">Add to Cart</button>
       <button class="btn btn-primary btn-block" id="buyNowBtn">Buy Now</button>
     </div>
@@ -16499,7 +16499,7 @@ html.fk.fk.fk body .nx-bname{display:block !important; margin-top:7px !important
 function ncShareProduct(p){
   try{
     var base = location.origin + location.pathname;
-    var url = base + '?p=' + encodeURIComponent(p.id);
+    var url = 'https://nexcart-p9ms.onrender.com/p/' + encodeURIComponent(p.id) + '?to=' + encodeURIComponent(base);
     var text = 'Check out ' + p.name + ' for ₹' + p.price + ' on Nexcart:';
     if(navigator.share){
       navigator.share({title:p.name, text:text, url:url}).catch(function(){});
@@ -16528,6 +16528,7 @@ function ncShareProduct(p){
 
 html.fk.fk.fk body .pd-gallery{padding:0 !important; aspect-ratio:4/5; max-height:70vh; overflow:hidden}
 html.fk.fk.fk body .pd-gallery img{height:100% !important; max-height:none !important; object-fit:cover !important}
+.pd-share-fab svg{stroke:#F53088 !important;color:#F53088 !important;width:20px;height:20px}
 .pd-share-fab{position:absolute;top:12px;right:12px;z-index:3;width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#F53088;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 @keyframes ncShim{0%{background-position:200% 0}100%{background-position:-200% 0}}
 .nc-skel{background:linear-gradient(90deg,#ececec 25%,#f7f7f7 37%,#ececec 63%);background-size:400% 100%;animation:ncShim 1.3s linear infinite;border-radius:8px}
