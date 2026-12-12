@@ -620,7 +620,7 @@ const server = http.createServer(async (req, res) => {
 
   if (p === '/api/health')
     return send(res, 200, { ok: true, products: db.products.length, orders: db.orders.length,
-                            users: db.users.length, storage: storage, rev: db.rev, v: 107 });
+                            users: db.users.length, storage: storage, rev: db.rev, v: 108 });
 
   /* ---- live sync ---- */
   if (p === '/api/version')
@@ -1030,6 +1030,15 @@ const server = http.createServer(async (req, res) => {
     db.orders.unshift(order);
     save();
     pushNotify((x) => x.admin, { title: 'New order ' + order.id, body: name + ' · ₹' + serverTotal + ' · ' + items.length + ' item' + (items.length === 1 ? '' : 's'), tab: 'orders', tag: 'neworder-' + order.id });
+    /* tell the owner when a product is nearly sold out */
+    try {
+      items.forEach((it) => {
+        const pr = db.products.find((x) => x.id === it.productId);
+        if (pr && Number(pr.stock) <= 5) {
+          pushNotify((x) => x.admin, { title: Number(pr.stock) <= 0 ? 'Out of stock: ' + pr.name : 'Low stock: ' + pr.name, body: Number(pr.stock) <= 0 ? 'Add more stock so customers can order it again.' : 'Only ' + pr.stock + ' left. Time to restock.', tab: 'products', tag: 'lowstock-' + pr.id });
+        }
+      });
+    } catch (e) {}
     return send(res, 201, { ok: true, order });
   }
 

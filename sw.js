@@ -1,4 +1,4 @@
-const CACHE = 'nexcart-v108-search-share';      // app files + small assets
+const CACHE = 'nexcart-v109-more-features';      // app files + small assets
 const IMG   = 'nexcart-img-v1';         // product / banner pictures seen so far (kept across versions)
 const ASSETS = [
   './',
