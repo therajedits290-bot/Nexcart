@@ -16499,7 +16499,7 @@ html.fk.fk.fk body .nx-bname{display:block !important; margin-top:7px !important
 function ncShareProduct(p){
   try{
     var base = location.origin + location.pathname;
-    var url = 'https://nexcart-p9ms.onrender.com/p/' + encodeURIComponent(p.id) + '?to=' + encodeURIComponent(base);
+    var url = 'https://nexcart-p9ms.onrender.com/p/' + encodeURIComponent(p.id);
     var text = 'Check out ' + p.name + ' for ₹' + p.price + ' on Nexcart:';
     if(navigator.share){
       navigator.share({title:p.name, text:text, url:url}).catch(function(){});

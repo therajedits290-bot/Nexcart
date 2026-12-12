@@ -619,17 +619,25 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204, {});
 
   /* Share link: gives WhatsApp a photo + name + price preview, then opens the app */
+  let im = /^\/p\/([^/]+)\/img$/.exec(p);
+  if (im && req.method === 'GET') {
+    const pr0 = db.products.find((x) => x.id === decodeURIComponent(im[1]));
+    const d = pr0 && /^data:(image\/[a-z+.-]+);base64,(.*)$/i.exec(pr0.img || '');
+    if (!d) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'Content-Type': d[1], 'Cache-Control': 'public, max-age=86400' });
+    return res.end(Buffer.from(d[2], 'base64'));
+  }
   let sm = /^\/p\/([^/]+)$/.exec(p);
   if (sm && req.method === 'GET') {
     const pid = decodeURIComponent(sm[1]);
     const pr = db.products.find((x) => x.id === pid);
     const toRaw = url.searchParams.get('to') || '';
-    const base = /^https:\/\/[a-z0-9-]+\.github\.io\//i.test(toRaw) ? toRaw : 'https://therajedits290-bot.github.io/Nexcart/';
+    const base = /^https:\/\/[a-z0-9-]+\.github\.io\//i.test(toRaw) ? toRaw : 'https://therajedits290-bot.github.io/Nexcart/tokri-standalone.html';
     const target = base + (base.indexOf('?') < 0 ? '?' : '&') + 'p=' + encodeURIComponent(pid);
     const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const title = pr ? pr.name + ' - ₹' + pr.price : 'Nexcart';
     const desc = pr ? (pr.mrp > pr.price ? Math.round((1 - pr.price / pr.mrp) * 100) + '% off. ' : '') + 'Shop on Nexcart' : 'Shop on Nexcart';
-    const img = pr && /^https?:\/\//i.test(pr.img || '') ? pr.img : '';
+    const img = !pr ? '' : /^https?:\/\//i.test(pr.img || '') ? pr.img : /^data:image\//i.test(pr.img || '') ? 'https://' + req.headers.host + '/p/' + encodeURIComponent(pid) + '/img' : '';
     const html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + '</title>' +
       '<meta property="og:type" content="product"><meta property="og:site_name" content="Nexcart"><meta property="og:title" content="' + esc(title) + '"><meta property="og:description" content="' + esc(desc) + '">' +
       (img ? '<meta property="og:image" content="' + esc(img) + '"><meta name="twitter:card" content="summary_large_image">' : '') +
@@ -640,7 +648,7 @@ const server = http.createServer(async (req, res) => {
 
   if (p === '/api/health')
     return send(res, 200, { ok: true, products: db.products.length, orders: db.orders.length,
-                            users: db.users.length, storage: storage, rev: db.rev, v: 111 });
+                            users: db.users.length, storage: storage, rev: db.rev, v: 112 });
 
   /* ---- live sync ---- */
   if (p === '/api/version')
