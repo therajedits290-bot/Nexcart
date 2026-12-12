@@ -2197,7 +2197,7 @@ input[type="range"]#spSecs{ accent-color:var(--brand, #FF3F6C); height:26px; }
 <!-- ======= SPLASH SCREEN ======= -->
 <script>/* Which version of this file a phone is running. Shown in Admin > Settings,
      so an old cached copy is instantly recognisable. */
-const APP_BUILD = 'v109-more-features';</script>
+const APP_BUILD = 'v110-back-fix';</script>
 <div id="splash" class="splash">
   <div class="splash-inner">
     <div class="splash-logo-wrap" id="splashLogoWrap">
@@ -3976,6 +3976,7 @@ function buildProductDetail(main, p){
   const gallery = [p.img].concat((p.imgs || []).filter(u=> u && u !== p.img)).filter(Boolean);
   main.innerHTML = `
     <div class="pd-gallery" id="pdGallery">
+      <button type="button" class="pd-share-fab" id="shareBtnPD" aria-label="Share"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>
       <img id="pdMainImg" src="${gallery[0]||''}" alt="${p.name}">
     </div>
     ${gallery.length > 1 ? `
@@ -4055,7 +4056,6 @@ function buildProductDetail(main, p){
       </div>
     </div>
     <div class="pd-sticky-bar">
-      <button class="btn btn-secondary" id="shareBtnPD" aria-label="Share on WhatsApp" style="width:52px;flex:0 0 auto;"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>
       <button class="btn btn-secondary" id="wishBtnPD" style="width:52px;flex:0 0 auto;">${icon(wished?'heartFill':'heart', wished?'':'')}</button>
       <button class="btn btn-outline btn-block" id="addCartBtn">Add to Cart</button>
       <button class="btn btn-primary btn-block" id="buyNowBtn">Buy Now</button>
@@ -4078,7 +4078,7 @@ function buildProductDetail(main, p){
       else { showToast('You can review this after your order is delivered', 'info'); }
     });
   });
-  $('#shareBtnPD').addEventListener('click', ()=> ncShareProduct(p));
+  $('#shareBtnPD').addEventListener('click', (e)=>{ e.stopPropagation(); ncShareProduct(p); });
   $('#wishBtnPD').addEventListener('click', ()=>{
     requireLogin('wishlist', ()=>{
       toggleWishlist(p.id);
@@ -16525,6 +16525,10 @@ function ncShareProduct(p){
 })();
 </script>
 <style>
+
+html.fk.fk.fk body .pd-gallery{padding:0 !important; aspect-ratio:4/5; max-height:70vh; overflow:hidden}
+html.fk.fk.fk body .pd-gallery img{height:100% !important; max-height:none !important; object-fit:cover !important}
+.pd-share-fab{position:absolute;top:12px;right:12px;z-index:3;width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#F53088;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 @keyframes ncShim{0%{background-position:200% 0}100%{background-position:-200% 0}}
 .nc-skel{background:linear-gradient(90deg,#ececec 25%,#f7f7f7 37%,#ececec 63%);background-size:400% 100%;animation:ncShim 1.3s linear infinite;border-radius:8px}
 .product-img-wrap,.pd-gallery{background:linear-gradient(90deg,#ececec 25%,#f7f7f7 37%,#ececec 63%);background-size:400% 100%;animation:ncShim 1.6s linear infinite}
@@ -16867,6 +16871,26 @@ function ncShareProduct(p){
   }
   setTimeout(remind,9000);
   document.addEventListener('visibilitychange',function(){ if(!document.hidden) setTimeout(remind,1500); });
+
+  /* ---------- phone back button: go back one page instead of closing the app ---------- */
+  (function(){
+    var armed=false, tm=null;
+    try{ history.replaceState({nc:0},''); history.pushState({nc:1},''); }catch(e){ return; }
+    function guard(){ try{ history.pushState({nc:1},''); }catch(e){} }
+    window.addEventListener('popstate',function(){
+      try{
+        var z=document.querySelector('.nc-zoom'); if(z){ z.remove(); return guard(); }
+        var sp=document.getElementById('ncsPanel');
+        if(sp && sp.classList.contains('open')){ var bb=document.getElementById('ncsBack'); if(bb) bb.click(); return guard(); }
+        var sh=document.querySelector('.ncp.open'); if(sh){ sh.click(); return guard(); }
+        var ov=document.querySelector('.nc-cartbanner'); if(ov) ov.remove();
+        if(typeof viewStack!=='undefined' && viewStack.length>0){ popView(); return guard(); }
+        if(typeof currentTab!=='undefined' && currentTab!=='home'){ switchTab('home'); return guard(); }
+        if(!armed){ armed=true; showToast('Press back again to exit','info'); guard(); clearTimeout(tm); tm=setTimeout(function(){ armed=false; },2200); return; }
+        history.back();
+      }catch(e){ guard(); }
+    });
+  })();
   setTimeout(badge,5000);
 })();
 </script>
