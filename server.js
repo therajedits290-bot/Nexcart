@@ -516,6 +516,8 @@ function readBody(req, limit) {
    The comparison is also timing-safe now. Node's crypto is already imported, and
    === leaks how many characters matched. */
 const KEY_IS_DEFAULT = !process.env.ADMIN_KEY || process.env.ADMIN_KEY === 'changeme';
+/* a customer must never receive the owner's supplier (Meesho) link */
+const noSupplier = (o) => Object.assign({}, o, { items: (o.items || []).map((i) => { const y = Object.assign({}, i); delete y.supplierLink; return y; }) });
 const isAdmin = (req) => {
   if (KEY_IS_DEFAULT) return false;
   const given = String(req.headers['x-admin-key'] || '');
@@ -648,7 +650,7 @@ const server = http.createServer(async (req, res) => {
 
   if (p === '/api/health')
     return send(res, 200, { ok: true, products: db.products.length, orders: db.orders.length,
-                            users: db.users.length, storage: storage, rev: db.rev, v: 112 });
+                            users: db.users.length, storage: storage, rev: db.rev, v: 114 });
 
   /* ---- live sync ---- */
   if (p === '/api/version')
@@ -716,7 +718,8 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, {
       rev: db.rev,
       home: db.home || null,
-      products: db.products,
+      /* the owner's Meesho links are private: only the owner's phone gets them */
+      products: isAdmin(req) ? db.products : db.products.map((x) => { const y = Object.assign({}, x); delete y.supplierLink; return y; }),
       categories: db.categories,
       /* v55: the admin PIN is NO LONGER sent to customers.
          This endpoint has no login. Every phone that installed the app fetched
@@ -1013,7 +1016,7 @@ const server = http.createServer(async (req, res) => {
     const tkey = String(b.trackKey || '').slice(0, 80);
     if (tkey) {
       const dup = db.orders.find((o) => o.trackKey === tkey);
-      if (dup) return send(res, 200, { ok: true, order: dup, duplicate: true });
+      if (dup) return send(res, 200, { ok: true, order: noSupplier(dup), duplicate: true });
     }
     const name = String(b.customerName || (user && user.name) || '').trim();
     const phone = digits(b.customerPhone || (user && user.phone) || '');
@@ -1033,7 +1036,8 @@ const server = http.createServer(async (req, res) => {
       const qty = Math.max(1, parseInt(line.qty, 10) || 1);
       if (Number(prod.stock) < qty) return send(res, 409, { error: 'Out of stock: ' + prod.name });
       subtotal += Number(prod.price) * qty;
-      items.push({ productId: prod.id, name: prod.name, price: Number(prod.price), qty });
+      items.push({ productId: prod.id, name: prod.name, price: Number(prod.price), qty,
+                   size: String(line.size || '').slice(0, 12), supplierLink: String(prod.supplierLink || '') });
       prod.stock = Number(prod.stock) - qty;
     }
     if (!items.length) return send(res, 400, { error: 'Cart is empty' });
@@ -1067,7 +1071,7 @@ const server = http.createServer(async (req, res) => {
         }
       });
     } catch (e) {}
-    return send(res, 201, { ok: true, order });
+    return send(res, 201, { ok: true, order: noSupplier(order) });
   }
 
   if (p === '/api/myorders' && req.method === 'GET') {

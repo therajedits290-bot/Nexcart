@@ -2197,7 +2197,7 @@ input[type="range"]#spSecs{ accent-color:var(--brand, #FF3F6C); height:26px; }
 <!-- ======= SPLASH SCREEN ======= -->
 <script>/* Which version of this file a phone is running. Shown in Admin > Settings,
      so an old cached copy is instantly recognisable. */
-const APP_BUILD = 'v113-new-design';</script>
+const APP_BUILD = 'v114-meesho-links';</script>
 <div id="splash" class="splash">
   <div class="splash-inner">
     <div class="splash-logo-wrap" id="splashLogoWrap">
@@ -4556,7 +4556,8 @@ function placeOrder(grand, addr){
   const lines = DB.cart.map(i=>({
     productId: i.productId,
     qty: i.qty,
-    price: getProduct(i.productId).price
+    price: getProduct(i.productId).price,
+    size: i.size || ''
   }));
 
   let remainingDiscount = t.discount;
@@ -4963,7 +4964,7 @@ function buildOrderDetail(main, order){
       ${order.items.map(i=>{
         const p = getProduct(i.productId);
         if(!p) return '';
-        return `<div class="od-product-row"><img src="${p.img}"><span class="od-product-name">${p.name} × ${i.qty}</span><span class="od-product-price">${formatMoney(i.price*i.qty)}</span></div>`;
+        return `<div class="od-product-row"><img src="${p.img}"><span class="od-product-name">${p.name} × ${i.qty}${i.size?` · Size ${i.size}`:''}</span><span class="od-product-price">${formatMoney(i.price*i.qty)}</span></div>`;
       }).join('')}
     </div>
     <div class="od-section">
@@ -6615,6 +6616,7 @@ function openProductForm(pid){
         </div>
       </div>
 
+      <div class="form-group"><label class="form-label">Meesho link <span style="font-weight:500;color:var(--ink-faint)">(only you can see this)</span></label><input class="form-input" id="pfLink" placeholder="https://www.meesho.com/..." value="${(p.supplierLink||'').replace(/"/g,'&quot;')}"></div>
       <div class="form-group"><label class="form-label">Description</label><textarea class="form-textarea" id="pfDesc" placeholder="Product details...">${p.desc||''}</textarea></div>
       <button class="btn btn-primary btn-block" id="pfSave">${editing?'Save Changes':'Add Product'}</button>
     </div>`;
@@ -6713,9 +6715,9 @@ function openProductForm(pid){
     const finalImg = chosenImg || PLACEHOLDER_IMG('newproduct'+Date.now());
     const sizes = hasSizes ? selectedSizes : [];
     if(editing){
-      Object.assign(p, { name, price, mrp, category, sub, stock, desc, img: finalImg, hasSizes, sizes });
+      Object.assign(p, { name, price, mrp, category, sub, stock, desc, img: finalImg, hasSizes, sizes, supplierLink: (overlay.querySelector('#pfLink')||{value:''}).value.trim() });
     } else {
-      DB.products.push({ id:'p'+Date.now(), name, price, mrp, category, sub, stock, desc, img: finalImg, hasSizes, sizes, rating:0, ratingCount:0 });
+      DB.products.push({ id:'p'+Date.now(), name, price, mrp, category, sub, stock, desc, img: finalImg, hasSizes, sizes, rating:0, ratingCount:0, supplierLink: (overlay.querySelector('#pfLink')||{value:''}).value.trim() });
     }
     if(!persistOrStop()) return;      // storage full: the toast already said so
     overlay.remove();
@@ -7156,7 +7158,7 @@ function renderAdminOrders(shell){
        <!-- Row 3: Address -->
        <div style="font-size:12px;color:var(--ink-soft);margin-bottom:4px;">${(o.address||o.currentCity||'').replace(/\n/g,' · ')}</div>
       <!-- Row 4: Items text only -->
-      <div style="font-size:12px;color:var(--ink-soft);margin-bottom:4px;">${o.items.map(i=>{ const p=getProduct(i.productId); return p?`${p.name} ×${i.qty}`:''; }).join(' · ')}</div>
+      <div style="font-size:12px;color:var(--ink-soft);margin-bottom:4px;">${o.items.map(i=>{ const p=getProduct(i.productId); return p?`${p.name}${i.size?' ('+i.size+')':''} ×${i.qty}`:''; }).join(' · ')}</div>
       <!-- Row 5: Total + date -->
       <div style="font-size:13px;font-weight:700;color:var(--ink);margin-bottom:8px;">${formatMoney(o.total)} · COD · ${new Date(o.placedAt).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</div>
 
@@ -8115,7 +8117,7 @@ function renderAdminSettings(shell){
     if (!base()) return Promise.resolve(false);
     if (pulling) return pulling;
     var q = (!force && serverRev > 0) ? ('?rev=' + serverRev) : '';
-    pulling = req('/api/bootstrap' + q).then(function (d) {
+    pulling = req('/api/bootstrap' + q, key() ? { admin: true } : undefined).then(function (d) {
       if (d && d.unchanged) { if (state === 'idle') setState('live'); return false; }
       return apply(d);
     }).catch(function () { return false; }).then(function (r) { pulling = null; return r; });
@@ -8588,7 +8590,7 @@ function renderAdminSettings(shell){
   function submitOrder(order, quiet) {
     var D = db(); if (!D || !order) return;
     var items = (order.items || []).filter(function (i) { return i && i.productId; })
-      .map(function (i) { return { productId: i.productId, qty: i.qty }; });
+      .map(function (i) { return { productId: i.productId, qty: i.qty, size: i.size || '' }; });
     if (!items.length) return;
 
     api('/api/orders', {
@@ -11698,6 +11700,7 @@ function renderAdminSettings(shell){
     img4:     ['image 4','image4','image 4 url','image url4','image url 4','imageurl4','img4','picture 4','photo 4','fourth image'],
     desc:     ['description','desc','details','about','product description'],
     brand:    ['brand','brand name','company','label'],
+    supplierLink: ['meesho link','meesho url','meesho','supplier link','supplier url','source link','source url','product link','buy link','link','url'],
     rating:   ['rating','stars','star'],
     ratingCount: ['rating count','ratingcount','reviews','review count','no of reviews']
   };
@@ -11797,6 +11800,7 @@ function renderAdminSettings(shell){
         price: price, mrp: mrp, stock: stock, img: img,
         imgs: imgs.length > 1 ? imgs : [],
         desc: get('desc'), brand: get('brand'), sub: sub,
+        supplierLink: get('supplierLink'),
         sizes: sizes, hasSizes: sizes.length > 0,
         rating: rating, ratingCount: rc,
         _at: at, _catName: catName, _sub: sub
@@ -12016,10 +12020,10 @@ function renderAdminSettings(shell){
   /* --------------------------------------------------------- the template */
   function template(){
     var rows = [
-      'name,category,subcategory,price,mrp,stock,sizes,image,description,brand',
-      '"Women Floral Kurta Set",Women\'s Wear,Kurta Sets,449,999,25,https://picsum.photos/seed/kurta1/400/440,"Cotton blend kurta with palazzo.","Nexcart"',
-      '"Men Slim Fit Shirt",Men\'s Wear,Casual Shirts,399,899,30,https://picsum.photos/seed/shirt1/400/440,"100% cotton, wrinkle resistant.","Nexcart"',
-      '"Wireless Earbuds",Electronics,Audio,799,2499,12,https://picsum.photos/seed/earbuds1/400/440,"24 hour battery, deep bass.","Nexcart"'
+      'name,category,subcategory,price,mrp,stock,sizes,image,description,brand,meesho_link',
+      '"Women Floral Kurta Set",Women\'s Wear,Kurta Sets,449,999,25,https://picsum.photos/seed/kurta1/400/440,"Cotton blend kurta with palazzo.","Nexcart",https://www.meesho.com/your-product-link/p/abc123',
+      '"Men Slim Fit Shirt",Men\'s Wear,Casual Shirts,399,899,30,https://picsum.photos/seed/shirt1/400/440,"100% cotton, wrinkle resistant.","Nexcart",https://www.meesho.com/your-product-link/p/def456',
+      '"Wireless Earbuds",Electronics,Audio,799,2499,12,https://picsum.photos/seed/earbuds1/400/440,"24 hour battery, deep bass.","Nexcart",https://www.meesho.com/your-product-link/p/ghi789'
     ].join('\r\n');
     var b = new Blob([rows], { type: 'text/csv;charset=utf-8' });
     var a = document.createElement('a');
@@ -12219,6 +12223,7 @@ function renderAdminSettings(shell){
           if(x.imgs && x.imgs.length > 1) prev.imgs = x.imgs;
           if(x.desc) prev.desc = x.desc;
           if(x.brand) prev.brand = x.brand;
+          if(x.supplierLink) prev.supplierLink = x.supplierLink;
           if(catId) prev.category = catId;
           if(x._sub) prev.sub = x._sub;
           prev.hasSizes = !!x.hasSizes;
@@ -12236,6 +12241,7 @@ function renderAdminSettings(shell){
         hasSizes: !!x.hasSizes, sizes: x.sizes || []
       };
       if(x.brand) item.brand = x.brand;
+      if(x.supplierLink) item.supplierLink = x.supplierLink;
       DB.products.push(item);
       have[key] = item;
       added++;
@@ -16654,7 +16660,17 @@ html.fk.fk.fk body .pd-gallery img{height:100% !important; max-height:none !impo
       var have=((DB.cart||[]).find(function(i){return i.productId===pid;})||{qty:0}).qty;
       if(have+(qty||1)>Number(p.stock)){ showToast('Only '+p.stock+' available','info'); return; }
     }
-    return _atc.apply(this,arguments);
+    var chosen=''; 
+    try{
+      var chips=document.querySelectorAll('.pd-size-chip');
+      if(p && p.hasSizes && (p.sizes||[]).length && chips.length){
+        var sel=document.querySelector('.pd-size-chip.selected'); chosen=sel?sel.getAttribute('data-sz'):'';
+        if(!chosen){ showToast('Please select a size first','info'); var sz=document.getElementById('pdSelectedSize'); if(sz&&sz.scrollIntoView) sz.scrollIntoView({block:'center',behavior:'smooth'}); return false; }
+      }
+    }catch(e){}
+    var r=_atc.apply(this,arguments);
+    try{ if(chosen){ var ln=(DB.cart||[]).find(function(i){return i.productId===pid;}); if(ln){ ln.size=chosen; persist(); } } }catch(e){}
+    return r;
   };
   var _pch = window.productCardHTML;
   window.productCardHTML = function(p){
@@ -16795,6 +16811,25 @@ html.fk.fk.fk body .pd-gallery img{height:100% !important; max-height:none !impo
     return r;
   };
 
+  /* ---------- Meesho link under every order (owner only) ---------- */
+  function linkOf(it){ var p=prod(it.productId); return (it.supplierLink || (p&&p.supplierLink) || '').trim(); }
+  function safeUrl(u){ return /^https?:\/\//i.test(u) ? u : ''; }
+  function supplierBlock(o){
+    var rows=(o.items||[]).map(function(it){
+      var p=prod(it.productId), nm=p?p.name:(it.name||'Item'), u=safeUrl(linkOf(it));
+      var head='<div style="font-weight:700;font-size:13px">'+E(nm)+' \u00D7 '+E(it.qty)+(it.size?' <span style="background:#FCE4EC;color:#B3125F;border-radius:6px;padding:2px 8px;font-weight:800">Size '+E(it.size)+'</span>':'')+'</div>';
+      if(!u) return '<div style="padding:8px 0">'+head+'<div style="font-size:12px;color:#8A4B00">No Meesho link saved for this product. Add it in Products.</div></div>';
+      return '<div style="padding:8px 0">'+head+'<div style="display:flex;gap:8px;margin-top:6px"><a href="'+E(u)+'" target="_blank" rel="noopener noreferrer" style="flex:1;text-align:center;background:#9F2089;color:#fff;font-weight:800;font-size:13px;padding:10px;border-radius:10px;text-decoration:none">Order on Meesho</a><button type="button" data-nccopy="'+E(u)+'" style="border:1.5px solid #cfcfd8;background:#fff;border-radius:10px;font-weight:700;font-size:13px;padding:10px 14px">Copy link</button></div></div>';
+    }).join('');
+    return '<div class="nc-sup" style="margin:6px 0 10px;padding:6px 12px;background:#FBF3FA;border:1px solid #EBCDE6;border-radius:12px"><div style="font-size:11px;font-weight:800;letter-spacing:.5px;color:#9F2089;padding-top:4px">ORDER THIS ON MEESHO</div>'+rows+'</div>';
+  }
+  document.addEventListener('click',function(e){
+    var b=e.target.closest&&e.target.closest('[data-nccopy]'); if(!b) return;
+    var u=b.getAttribute('data-nccopy');
+    function done(){ try{ showToast('Link copied','checkCircle'); }catch(x){} }
+    if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(done,function(){ window.prompt('Copy this link',u); });
+    else window.prompt('Copy this link',u);
+  });
   /* ---------- 12. shipping label ---------- */
   function labelHTML(o){
     var items=(o.items||[]).map(function(i){ var p=prod(i.productId); return E((p?p.name:i.name||'Item')+' x'+i.qty); }).join('<br>');
@@ -16821,6 +16856,8 @@ html.fk.fk.fk body .pd-gallery img{height:100% !important; max-height:none !impo
     try{
       shell.querySelectorAll('.ao-push').forEach(function(b){
         var id=b.dataset.oid; if(b.parentNode.querySelector('[data-nclabel="'+id+'"]')) return;
+        var oo=(DB.orders||[]).find(function(x){return x.id===id;});
+        if(oo && !b.parentNode.querySelector('.nc-sup')) b.insertAdjacentHTML('beforebegin',supplierBlock(oo));
         var l=document.createElement('button'); l.className='btn btn-secondary btn-block'; l.style.padding='11px'; l.setAttribute('data-nclabel',id); l.textContent='🖨 Print shipping label';
         l.onclick=function(){ ncPrintLabel(id); };
         b.insertAdjacentElement('afterend',l);
