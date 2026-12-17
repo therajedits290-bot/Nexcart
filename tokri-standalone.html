@@ -2197,7 +2197,7 @@ input[type="range"]#spSecs{ accent-color:var(--brand, #FF3F6C); height:26px; }
 <!-- ======= SPLASH SCREEN ======= -->
 <script>/* Which version of this file a phone is running. Shown in Admin > Settings,
      so an old cached copy is instantly recognisable. */
-const APP_BUILD = 'v109-more-features';</script>
+const APP_BUILD = 'v113-new-design';</script>
 <div id="splash" class="splash">
   <div class="splash-inner">
     <div class="splash-logo-wrap" id="splashLogoWrap">
@@ -4318,15 +4318,18 @@ function renderCartSummary(){
 // CHECKOUT — PAYMENT (COD only)
 // ============================================================
 // Step progress bar helper
-function checkoutStepBar(step){ return '';
-  const steps = ['Address','Payment','Confirm'];
-  return `<div style="display:flex;gap:0;margin:14px 16px 18px;">
-    ${steps.map((s,i)=>`
-      <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;">
-        <div style="height:4px;width:100%;border-radius:4px;background:${i<=step?'var(--brand)':'var(--line)'}"></div>
-        <span style="font-size:10.5px;font-weight:${i===step?'700':'500'};color:${i<=step?'var(--brand)':'var(--ink-faint)'};">${s}</span>
-      </div>`).join('')}
-  </div>`;
+function ncSaveLine(t){
+  let save = (t && t.discount) || 0;
+  try{ (DB.cart||[]).forEach(i=>{ const p=getProduct(i.productId); if(p && p.mrp>p.price) save += (p.mrp-p.price)*(i.qty||1); }); }catch(e){}
+  return save>0 ? `<div style="font-size:12.5px;font-weight:700;color:var(--success);margin:8px 2px 12px;">You save ${formatMoney(save)} on this order</div>` : '';
+}
+function checkoutStepBar(step){
+  /* step 0 = address, 1 = payment / order, 2 = placed */
+  const st = [ 'done', step===0 ? 'on' : 'done', step===0 ? 'todo' : (step===1 ? 'on' : 'done') ];
+  const names = ['Cart','Address','Order'];
+  const node = (k,i)=> `<div class="nc-st ${k}"><div class="nc-st-dot">${k==='done'?'\u2713':(i+1)}</div><span>${names[i]}</span></div>`;
+  const line = (k)=> `<div class="nc-st-line ${k==='done'?'done':''}"></div>`;
+  return `<div class="nc-stepbar">${node(st[0],0)}${line(st[1])}${node(st[1],1)}${line(st[2])}${node(st[2],2)}</div>`;
 }
 
 function openCheckoutPayment(){
@@ -4364,8 +4367,8 @@ function openCheckoutAddress(){
                 <div class="addr-line">${a.line}, ${a.city}, ${a.state} - ${a.pincode}</div>
                 <div class="addr-actions" style="margin-top:8px;"><button class="danger" data-cdel="${a.id}">Delete</button></div>
               </div>`).join('')}
-            <button class="btn btn-outline btn-block" id="caNewBtn" style="margin:4px 0 18px;">
-              ${icon('plus')} Deliver to a new address
+            <button class="btn btn-block" id="caNewBtn" style="margin:2px 0 18px;">
+              + Add new address
             </button>` : ''}
 
           ${(isNew || !list.length) ? `
@@ -4385,7 +4388,7 @@ function openCheckoutAddress(){
             <div class="form-group"><label class="form-label">State</label>
               <input class="form-input" id="caState" placeholder="State"></div>` : ''}
         </div>
-        <div class="pd-sticky-bar">
+        <div class="pd-sticky-bar nc-bar2">
           <button class="btn btn-primary btn-block" id="caNext">${(isNew||!list.length)?'Save &amp; Continue':'Continue to Payment'}</button>
         </div>`;
       bind();
@@ -4495,6 +4498,7 @@ function openCheckoutPaymentStep(addr){
             </div>`).join('')}
         `}
 
+        <div class="section-title" style="margin:6px 0 10px;">Price details</div>
         <div class="cart-summary">
           <div class="summary-row"><span>Item Total</span><span>${formatMoney(total)}</span></div>
           ${t.discount > 0 ? `<div class="summary-row"><span>Coupon ${coupon?`(${coupon.code})`:''}</span><span style="color:var(--success)">-${formatMoney(t.discount)}</span></div>` : ''}
@@ -4502,10 +4506,12 @@ function openCheckoutPaymentStep(addr){
           <div class="summary-row summary-eta"><span>Expected delivery</span><span>${cartEta().label}</span></div>
           <div class="summary-row total"><span>Amount Payable</span><span>${formatMoney(grand)}</span></div>
         </div>
+        ${ncSaveLine(t)}
         <div class="trust-row" style="justify-content:center;">${icon('shield')}<span>Secure order · Pay on delivery</span></div>
       </div>
-      <div class="pd-sticky-bar">
-        <button class="btn btn-primary btn-block" id="placeOrderBtn">Place Order · ${formatMoney(grand)}</button>
+      <div class="pd-sticky-bar nc-bar2">
+        <div class="nc-bar-total"><small>Total</small><b>${formatMoney(grand)}</b></div>
+        <button class="btn btn-primary" id="placeOrderBtn">Place order (COD)</button>
       </div>`;
 
     const applyBtn = $('#applyCouponBtn');
@@ -4612,35 +4618,7 @@ function placeOrder(grand, addr){
   const grandTotal = created.reduce((s,o)=> s + o.total, 0);
 
   // Animated success screen (full-screen overlay, then the normal confirmation)
-  showOrderSuccess(created, ()=>{
-    pushView('Order Confirmed', (main)=>{
-      main.innerHTML = `
-        ${checkoutStepBar(2)}
-        <div class="empty-state" style="padding-top:24px;">
-          <div style="color:var(--success);width:64px;height:64px;">${icon('checkCircle')}</div>
-          <h3>${created.length>1 ? created.length+' Orders Placed!' : 'Order Placed!'}</h3>
-          <p>${created.length>1
-              ? `${created.length} separate orders created — each item ships and tracks on its own.`
-              : `Order <b>#${created[0].id}</b> confirmed.`}<br>Pay <b>${formatMoney(grandTotal)}</b> on delivery.</p>
-          <div class="od-section" style="text-align:left;margin:16px 0;width:100%;">
-            ${created.map(o=>{
-              const p = getProduct(o.items[0].productId);
-              return `<div class="trust-row">${icon('package')}<span><b>#${o.id}</b> · ${p?p.name:''} ×${o.items[0].qty}</span></div>`;
-            }).join('')}
-            <div class="trust-row">${icon('mapPin')}<span>${addr?.city}, ${addr?.state} - ${addr?.pincode}</span></div>
-            <div class="trust-row">${icon('cash')}<span>Cash on Delivery</span></div>
-          </div>
-          <button class="btn btn-primary" id="trackNowBtn">${created.length>1?'View My Orders':'Track Order'}</button>
-          <button class="text-btn" id="continueShopBtn">Continue Shopping</button>
-        </div>`;
-      $('#trackNowBtn').addEventListener('click', ()=>{
-        viewStack=[];
-        if(created.length > 1) switchTab('orders');
-        else openOrderDetail(created[0].id, true);
-      });
-      $('#continueShopBtn').addEventListener('click', ()=>{ viewStack=[]; switchTab('home'); });
-    });
-  });
+  showOrderSuccess(created);
 }
 
 /* ---- Full-screen success animation with confetti ---- */
@@ -4648,26 +4626,31 @@ function showOrderSuccess(orders, onDone){
   const list = Array.isArray(orders) ? orders : [orders];
   const total = list.reduce((s,o)=> s + o.total, 0);
   const multi = list.length > 1;
+  const ids = list.slice(0,3).map(o=>`<div class="nc-sx-row"><span>${multi?'Order':'Order ID'}</span><b>${String(o.id).replace(/[&<>"]/g,'')}</b></div>`).join('') + (list.length>3 ? `<div class="nc-sx-row"><span></span><b>+${list.length-3} more</b></div>` : '');
 
   const el = document.createElement('div');
-  el.className = 'success-screen';
+  el.className = 'success-screen nc-sx';
   el.innerHTML = `
-    <div class="success-ring">${icon('checkCircle')}</div>
-    <div class="success-title">${multi ? list.length + ' Orders Placed!' : 'Order Placed!'}</div>
-    <div class="success-sub">
-      ${multi
-        ? `${list.length} orders created — each item ships and tracks separately.<br>`
-        : `Order <b>#${list[0].id}</b> is confirmed.<br>`}
-      Pay <b>${formatMoney(total)}</b> in cash when it arrives.
+    <div class="nc-sx-top">
+      <div class="success-ring">${icon('checkCircle')}</div>
+      <div class="success-title">${multi ? list.length + ' orders placed!' : 'Order placed!'}</div>
+      <div class="success-sub">Thank you for shopping with Nexcart. We will update you at every step.</div>
+      <div class="nc-sx-card">
+        ${ids}
+        <div class="nc-sx-row"><span>Total (COD)</span><b>${formatMoney(total)}</b></div>
+        <div class="nc-sx-row"><span>Expected delivery</span><b>${etaRangeLabel(list[0])}</b></div>
+      </div>
     </div>
-    <button class="btn btn-primary" id="sucDone" style="min-width:200px;">Continue</button>
-    <p style="font-size:12px;color:var(--ink-faint);margin-top:14px;">${icon('calendar')} Expected delivery <b>${etaRangeLabel(list[0])}</b></p>
+    <div class="nc-sx-btns">
+      <button class="btn btn-primary btn-block" id="sucTrack">${multi?'View my orders':'Track my order'}</button>
+      <button class="btn btn-outline btn-block" id="sucDone">Continue shopping</button>
+    </div>
   `;
   document.body.appendChild(el);
 
   // Confetti burst
-  const colors = ['#FF3F6C','#FB641B','#388E3C','#FFE500','#FF9F00'];
-  for(let i=0;i<34;i++){
+  const colors = ['#E01E78','#FFB300','#1B7F3B','#2979FF','#7C4DFF'];
+  for(let i=0;i<40;i++){
     const c = document.createElement('div');
     c.className = 'confetti';
     c.style.left = Math.random()*100 + 'vw';
@@ -4675,18 +4658,21 @@ function showOrderSuccess(orders, onDone){
     c.style.animationDuration = (1.6 + Math.random()*1.2) + 's';
     c.style.animationDelay = (Math.random()*0.4) + 's';
     c.style.transform = `rotate(${Math.random()*360}deg)`;
+    c.style.zIndex = 10000;
     document.body.appendChild(c);
     setTimeout(()=> c.remove(), 3400);
   }
   if(navigator.vibrate) { try{ navigator.vibrate([40,60,40]); }catch(e){} }
 
-  const close = ()=>{
+  const close = (after)=>{
     el.style.transition = 'opacity .25s ease';
     el.style.opacity = '0';
-    setTimeout(()=>{ el.remove(); onDone && onDone(); }, 240);
+    setTimeout(()=>{ el.remove(); viewStack=[]; after && after(); }, 240);
   };
-  $('#sucDone', el).addEventListener('click', close);
-  setTimeout(()=>{ if(document.body.contains(el)) close(); }, 4200);
+  $('#sucTrack', el).addEventListener('click', ()=> close(()=>{
+    if(multi) switchTab('orders'); else openOrderDetail(list[0].id, true);
+  }));
+  $('#sucDone', el).addEventListener('click', ()=> close(()=> switchTab('home')));
 }
 
 // ============================================================
@@ -16641,6 +16627,15 @@ html.fk.fk.fk body .pd-gallery img{height:100% !important; max-height:none !impo
       if(st<=0){
         ['addCartBtn','buyNowBtn'].forEach(function(id){ var b=main.querySelector('#'+id); if(b){ b.disabled=true; b.style.opacity='.5'; b.textContent='Out of stock'; b.onclick=null; b.replaceWith(b.cloneNode(true)); } });
       }
+      /* D: delivery date + rating chip */
+      try{
+        var dw=deliveryWindow(), dd=new Date(addDaysTs(Date.now(),dw.max));
+        var dl=dd.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
+        var anchor=main.querySelector('.nc-low')||row;
+        if(anchor && !main.querySelector('.nc-deliv')) anchor.insertAdjacentHTML('afterend','<div class="nc-deliv"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1B7F3B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 3h15v13H1zM16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="18.5" cy="18.5" r="2"/></svg><div><b>Delivery by '+dl+'</b><span>Free delivery \u00B7 Cash on Delivery available</span></div></div>');
+        var gal=main.querySelector('#pdGallery');
+        if(gal && p.rating && !gal.querySelector('.nc-ratechip')) gal.insertAdjacentHTML('beforeend','<div class="nc-ratechip">'+p.rating+' \u2605'+(p.ratingCount?' | '+Number(p.ratingCount).toLocaleString('en-IN'):'')+'</div>');
+      }catch(e){}
       /* 2: similar items */
       var sim=(DB.products||[]).filter(function(x){return x.id!==p.id && x.category===p.category && Number(x.stock)!==0;}).slice(0,8);
       if(sim.length<4) sim=sim.concat((DB.products||[]).filter(function(x){return x.id!==p.id && x.category!==p.category && Number(x.stock)!==0;}).slice(0,4-sim.length));
@@ -16873,6 +16868,14 @@ html.fk.fk.fk body .pd-gallery img{height:100% !important; max-height:none !impo
   setTimeout(remind,9000);
   document.addEventListener('visibilitychange',function(){ if(!document.hidden) setTimeout(remind,1500); });
 
+  /* ---------- checkout step bar (Cart > Address > Order) ---------- */
+  checkoutStepBar = function(step){
+    var st=['done', step===0?'on':'done', step===0?'todo':(step===1?'on':'done')], names=['Cart','Address','Order'];
+    function node(k,i){ return '<div class="nc-st '+k+'"><div class="nc-st-dot">'+(k==='done'?'\u2713':(i+1))+'</div><span>'+names[i]+'</span></div>'; }
+    function line(k){ return '<div class="nc-st-line '+(k==='done'?'done':'')+'"></div>'; }
+    return '<div class="nc-stepbar">'+node(st[0],0)+line(st[1])+node(st[1],1)+line(st[2])+node(st[2],2)+'</div>';
+  };
+
   /* ---------- phone back button: go back one page instead of closing the app ---------- */
   (function(){
     var armed=false, tm=null;
@@ -16881,6 +16884,7 @@ html.fk.fk.fk body .pd-gallery img{height:100% !important; max-height:none !impo
     window.addEventListener('popstate',function(){
       try{
         var z=document.querySelector('.nc-zoom'); if(z){ z.remove(); return guard(); }
+        var sx=document.querySelector('.success-screen #sucDone'); if(sx){ sx.click(); return guard(); }
         var sp=document.getElementById('ncsPanel');
         if(sp && sp.classList.contains('open')){ var bb=document.getElementById('ncsBack'); if(bb) bb.click(); return guard(); }
         var sh=document.querySelector('.ncp.open'); if(sh){ sh.click(); return guard(); }
@@ -16895,5 +16899,52 @@ html.fk.fk.fk body .pd-gallery img{height:100% !important; max-height:none !impo
   setTimeout(badge,5000);
 })();
 </script>
+
+<style>
+/* ===== v113: new look for product page, checkout and order-placed screen ===== */
+.nc-deliv{margin:12px 16px 0;background:#F3F9F4;border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:12px}
+.nc-deliv b{display:block;font-size:14px;font-weight:800;color:#1b1b1f}
+.nc-deliv span{font-size:12px;color:#3a3a44}
+.nc-ratechip{position:absolute;left:14px;bottom:14px;z-index:3;background:#fff;color:#1B7F3B;font-size:12px;font-weight:800;padding:5px 10px;border-radius:999px;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+html.fk.fk.fk body .pd-size-chip{min-width:56px !important;height:44px !important;border-radius:22px !important;border:1.5px solid #cfcfd8 !important;background:#fff !important;color:#1b1b1f !important;font-weight:600 !important;box-shadow:none !important}
+html.fk.fk.fk body .pd-size-chip.selected{border:2px solid #E01E78 !important;background:#FCE4EC !important;color:#B3125F !important;font-weight:800 !important}
+html.fk.fk.fk body #sucTrack,html.fk.fk.fk body .pd-sticky-bar #buyNowBtn,html.fk.fk.fk body #placeOrderBtn,html.fk.fk.fk body #caNext{background:#E01E78 !important;color:#fff !important}
+html.fk.fk.fk body .pd-sticky-bar #buyNowBtn svg{stroke:#fff !important;color:#fff !important}
+/* stepper */
+.nc-stepbar{background:#fff;padding:8px 24px 16px;display:flex;align-items:flex-start;border-bottom:1px solid #e6e6ec;margin-bottom:14px}
+#mainContent:has(.nc-stepbar) .nx-steps{display:none !important}
+.nc-st{flex:0 0 64px;text-align:center}
+.nc-st-dot{width:28px;height:28px;border-radius:50%;background:#d7d7de;color:#3a3a44;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;margin:0 auto}
+.nc-st span{display:block;font-size:11px;font-weight:600;margin-top:4px;color:#5b5b66}
+.nc-st.done .nc-st-dot{background:#1B7F3B;color:#fff}
+.nc-st.on .nc-st-dot{background:#E01E78;color:#fff}
+.nc-st.on span{font-weight:800;color:#B3125F}
+.nc-st-line{flex:1;height:2px;background:#d7d7de;margin-top:14px}
+.nc-st-line.done{background:#1B7F3B}
+/* address cards */
+html.fk.fk.fk body .addr-card{border:1.5px solid #e0e0e8 !important;border-radius:14px !important;padding:14px !important;margin-bottom:10px !important}
+html.fk.fk.fk body .addr-card.is-default{border:2px solid #E01E78 !important;background:#fff !important}
+html.fk.fk.fk body .addr-label{background:#EEF0F4 !important;color:#3a3a44 !important;font-weight:800 !important;border-radius:6px !important}
+html.fk.fk.fk body #caNewBtn{border:0 !important;background:none !important;color:#B3125F !important;font-weight:800 !important;justify-content:flex-start !important;padding-left:2px !important;box-shadow:none !important}
+html.fk.fk.fk body .cart-summary{border-radius:14px !important}
+/* bottom bar: total + button */
+html.fk.fk.fk body .pd-sticky-bar.nc-bar2{height:72px !important;padding:0 16px !important;gap:14px !important;align-items:center !important}
+.nc-bar-total small{display:block;font-size:11px;color:#5b5b66}
+.nc-bar-total b{font-size:20px;font-weight:800;color:#1b1b1f}
+html.fk.fk.fk body .pd-sticky-bar.nc-bar2 .btn{flex:1 !important;height:48px !important;border-radius:12px !important;font-weight:800 !important;font-size:15px !important}
+/* order placed */
+html.fk.fk.fk body .success-screen.nc-sx{justify-content:space-between !important;padding:90px 24px 28px !important;background:#fff !important}
+.nc-sx-top{display:flex;flex-direction:column;align-items:center}
+.nc-sx .success-ring{width:120px;height:120px;background:#E8F5E9}
+.nc-sx .success-title{font-size:28px;font-weight:800;margin:6px 0 8px}
+.nc-sx .success-sub{margin-bottom:20px}
+.nc-sx-card{background:#F3F3F6;border-radius:14px;padding:12px 20px;width:100%;max-width:310px;box-sizing:border-box;text-align:left}
+.nc-sx-row{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:4px 0}
+.nc-sx-row span{color:#5b5b66}
+.nc-sx-row b{text-align:right;word-break:break-all}
+.nc-sx-btns{width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px}
+.nc-sx-btns .btn,html.fk.fk.fk body .nc-sx-btns .btn{height:50px !important;border-radius:12px !important;font-weight:800 !important}
+html.fk.fk.fk body #sucDone{border:1.5px solid #cfcfd8 !important;color:#1b1b1f !important;background:#fff !important}
+</style>
 </body>
 </html>
